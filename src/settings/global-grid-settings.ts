@@ -10,6 +10,7 @@ export interface GridSettings {
     columnCount: number;
     horizontalGap: number;
     verticalGap: number;
+    cellOffsets: Record<string, { x: number; y: number }>;
     captureInterval: 100 | 150 | 200 | 250 | 500 | 1000 | 2000;
 }
 
@@ -25,6 +26,7 @@ export const DEFAULT_GRID: GridSettings = {
     columnCount: 5,
     horizontalGap: 0,
     verticalGap: 0,
+    cellOffsets: {},
     captureInterval: 1000
 };
 
@@ -34,6 +36,16 @@ const bounded = (v: unknown, min: number, max: number, fallback: number) =>
 export function normalizeGrid(value: unknown): GridSettings {
     const v = value && typeof value === "object" ? (value as Record<string, unknown>) : {};
     const interval = [100, 150, 200, 250, 500, 1000, 2000].includes(Number(v.captureInterval)) ? Number(v.captureInterval) : 1000;
+    const cellOffsets: GridSettings["cellOffsets"] = {};
+    if (v.cellOffsets && typeof v.cellOffsets === "object" && !Array.isArray(v.cellOffsets)) {
+        for (const [position, offset] of Object.entries(v.cellOffsets)) {
+            if (!/^(?:[1-9]|1[0-2])-(?:[1-9]|1[0-2])$/.test(position) || !offset || typeof offset !== "object" || Array.isArray(offset)) {
+                continue;
+            }
+            const entry = offset as Record<string, unknown>;
+            cellOffsets[position] = { x: bounded(entry.x, -100000, 100000, 0), y: bounded(entry.y, -100000, 100000, 0) };
+        }
+    }
     return {
         windowProcess: typeof v.windowProcess === "string" ? v.windowProcess.slice(0, 260) : "",
         windowTitle: typeof v.windowTitle === "string" ? v.windowTitle.slice(0, 260) : "",
@@ -46,6 +58,7 @@ export function normalizeGrid(value: unknown): GridSettings {
         columnCount: bounded(v.columnCount, 1, 12, 5),
         horizontalGap: bounded(v.horizontalGap, 0, 4096, 0),
         verticalGap: bounded(v.verticalGap, 0, 4096, 0),
+        cellOffsets,
         captureInterval: interval as GridSettings["captureInterval"]
     };
 }
@@ -67,9 +80,10 @@ export function cellRegion(grid: GridSettings, position: string, clientWidth: nu
     if (row < 1 || col < 1 || row > grid.rowCount || col > grid.columnCount) {
         return null;
     }
-    const x = grid.originX + (col - 1) * (grid.cellWidth + grid.horizontalGap);
-    const y = grid.originY + (row - 1) * (grid.cellHeight + grid.verticalGap);
-    if (x + grid.cellWidth > clientWidth || y + grid.cellHeight > clientHeight) {
+    const offset = grid.cellOffsets[position] ?? { x: 0, y: 0 };
+    const x = grid.originX + (col - 1) * (grid.cellWidth + grid.horizontalGap) + offset.x;
+    const y = grid.originY + (row - 1) * (grid.cellHeight + grid.verticalGap) + offset.y;
+    if (x < 0 || y < 0 || x + grid.cellWidth > clientWidth || y + grid.cellHeight > clientHeight) {
         return null;
     }
     return { x, y, width: grid.cellWidth, height: grid.cellHeight };

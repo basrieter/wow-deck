@@ -37,7 +37,7 @@ You can also assign a keyboard shortcut to each Stream Deck key, allowing it to 
 
 ### Fill your Stream Deck
 1. Add more **WoW Action Bar Button** actions.
-2. Give each one its own grid position and, optionally, shortcut. 
+2. Give each one its own grid position and, optionally, shortcut. Use **Grid position offset X/Y** to adjust that position's crop in physical pixels; positive values move right/down and negative values move left/up. All buttons assigned to the same grid position share its offset.
 
 After that, manage your spells and abilities in WoW as usual. The Stream Deck images follow the visible action bar, so you don't have to update icons manually.
 

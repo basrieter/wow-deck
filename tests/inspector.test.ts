@@ -111,6 +111,22 @@ describe("Property Inspector protocol", () => {
         get("live").checked = false;
         get("live").onchange?.();
         expect(socket.messages.at(-1)?.payload).toMatchObject({ live: false });
+        get("offsetX").value = "-5";
+        get("offsetX").onchange?.();
+        get("offsetY").value = "7";
+        get("offsetY").onchange?.();
+        expect(socket.messages.at(-1)?.event).toBe("setGlobalSettings");
+        expect(socket.messages.at(-1)?.payload).toMatchObject({ cellOffsets: { "2-3": { x: -5, y: 7 } } });
+        socket.onmessage?.({
+            data: JSON.stringify({ event: "didReceiveGlobalSettings", payload: { settings: socket.messages.at(-1)?.payload } })
+        });
+        get("position").value = "1-1";
+        get("position").onchange?.();
+        expect(get("offsetX").value).toBe(0);
+        get("position").value = "2-3";
+        get("position").onchange?.();
+        expect(get("offsetX").value).toBe(-5);
+        expect(get("offsetY").value).toBe(7);
         socket.onmessage?.({
             data: JSON.stringify({
                 event: "didReceiveGlobalSettings",
@@ -119,7 +135,7 @@ describe("Property Inspector protocol", () => {
         });
         get("windowProcess").value = "notepad.exe";
         get("saveGrid").onclick?.();
-        const gridSave = socket.messages.find(m => m.event === "setGlobalSettings");
+        const gridSave = [...socket.messages].reverse().find(m => m.event === "setGlobalSettings");
         expect(gridSave?.context).toBe("pi-uuid");
         expect(gridSave?.payload).not.toHaveProperty("hashChangeDetection");
         expect(gridSave?.payload).not.toHaveProperty("debugLogging");

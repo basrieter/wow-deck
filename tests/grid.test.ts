@@ -54,6 +54,13 @@ describe("button settings", () => {
     it("preserves a saved live-update preference", () => {
         expect(normalizeAction({ live: false }).live).toBe(false);
     });
+    it("applies independent offsets and rejects crops outside the client area", () => {
+        const grid = normalizeGrid({ cellOffsets: { "1-2": { x: -3, y: 4 }, "1-1": { x: -1, y: 0 }, "2-1": { x: 1.5, y: "2" } } });
+        expect(grid.cellOffsets["2-1"]).toEqual({ x: 0, y: 0 });
+        expect(cellRegion(grid, "1-2", 200, 200)).toEqual({ x: 45, y: 4, width: 48, height: 48 });
+        expect(cellRegion(grid, "1-1", 200, 200)).toBeNull();
+        expect(cellRegion({ ...grid, cellOffsets: { "1-1": { x: 1, y: 0 } } }, "1-1", 48, 48)).toBeNull();
+    });
 });
 describe("shortcuts", () => {
     it("parses modifier order and supported keys", () => {

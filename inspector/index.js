@@ -1,3 +1,4 @@
+// Inspector defaults and local state mirror the button and shared grid settings.
 const $ = id => document.getElementById(id);
 const defaults = {
     windowProcess: "",
@@ -11,6 +12,7 @@ const defaults = {
     columnCount: 5,
     horizontalGap: 0,
     verticalGap: 0,
+    cellOffsets: {},
     captureInterval: 1000
 };
 let socket,
@@ -41,6 +43,7 @@ const numeric = [
     "verticalGap",
     "captureInterval"
 ];
+// Send a Stream Deck protocol event using this inspector's context.
 function send(event, payload) {
     if (socket?.readyState !== 1) {
         return false;
@@ -58,6 +61,7 @@ function send(event, payload) {
     socket.send(JSON.stringify(message));
     return true;
 }
+// Request a settings refresh and report a timeout if a save is not acknowledged.
 function confirmSave(kind, expected) {
     const pending = { expected };
     if (kind === "button") {
@@ -88,6 +92,7 @@ function confirmSave(kind, expected) {
         }
     }, 3000);
 }
+// Accept a save acknowledgement only when it contains the expected settings.
 function receivedSave(kind, actual) {
     const pending = kind === "button" ? pendingActionSave : pendingGridSave;
     if (!pending) {
@@ -95,7 +100,9 @@ function receivedSave(kind, actual) {
     }
     if (
         !Object.entries(pending.expected).every(
-            ([key, value]) => actual?.[key] === value
+            ([key, value]) => typeof value === "object" && value !== null
+                ? JSON.stringify(actual?.[key]) === JSON.stringify(value)
+                : actual?.[key] === value
         )
     ) {
         return false;
@@ -113,6 +120,7 @@ function receivedSave(kind, actual) {
     }
     return true;
 }
+// Validate supported modifiers and keys before saving a shortcut.
 function validShortcut(text) {
     let remaining = text.trim().toUpperCase();
     const parts = [];
@@ -146,9 +154,11 @@ function validShortcut(text) {
             ].includes(key))
     );
 }
+// Update the connection and operation status shown in the inspector.
 function setStatus(text) {
     $("status").textContent = text;
 }
+// Discard the preview and any pending origin adjustment.
 function clearPreview() {
     if (originSaveTimer !== null) {
         clearTimeout(originSaveTimer);
@@ -159,6 +169,7 @@ function clearPreview() {
     $("previewWrap").hidden = true;
     $("previewImage").src = "";
 }
+// Map the client-area outline and grid origin onto the scaled preview image.
 function drawPreviewOverlay() {
     if (!preview) {
         return;
@@ -181,6 +192,7 @@ function drawPreviewOverlay() {
     marker.style.left = `${(x / frameWidth) * 100}%`;
     marker.style.top = `${(y / frameHeight) * 100}%`;
 }
+// Save keyboard origin adjustments together after a pause or key release.
 function saveNudgedOrigin() {
     if (!originDirty) {
         return;
@@ -194,6 +206,7 @@ function saveNudgedOrigin() {
         = `Origin X ${$("originX").value}, Y ${$("originY").value}; saving…`;
     $("saveGrid").onclick();
 }
+// Populate grid positions while preserving assignments outside the current grid.
 function drawPositions() {
     const select = $("position"),
         old = settings.position;
@@ -209,6 +222,7 @@ function drawPositions() {
     }
     select.value = old;
 }
+// Populate discovered windows and retain a manually entered target when needed.
 function drawWindows() {
     const el = $("window"),
         selected = JSON.stringify([
@@ -243,6 +257,7 @@ function drawWindows() {
         : windowDiagnostic
             || "No windows listed. Open a desktop app and click Refresh.";
 }
+// Refresh the shared grid and window controls from the current settings.
 function drawGrid() {
     numeric.forEach(id => ($(id).value = grid[id]));
     $("windowProcess").value = grid.windowProcess;
@@ -255,13 +270,24 @@ function drawGrid() {
     }
     drawPreviewOverlay();
 }
+// Refresh controls belonging to the selected Stream Deck action.
 function drawAction() {
     drawPositions();
+    drawOffsets();
     $("live").checked = settings.live !== false;
     $("shortcut").value = settings.shortcut;
     $("shortcutHint").style.color
         = settings.shortcut && !validShortcut(settings.shortcut) ? "#ff7979" : "#bbb";
 }
+// Show the shared offset for the selected grid position, defaulting to zero.
+function drawOffsets() {
+    const offset = grid.cellOffsets?.[settings.position];
+    $("offsetX").value = offset?.x ?? 0;
+    $("offsetY").value = offset?.y ?? 0;
+    $("offsetX").disabled = !settings.position;
+    $("offsetY").disabled = !settings.position;
+}
+// Translate browser key codes into the supported shortcut key names.
 function learnedMain(code) {
     if (/^Key[A-Z]$/.test(code)) {
         return code.slice(3);
@@ -287,6 +313,7 @@ function learnedMain(code) {
         }[code] || null
     );
 }
+// Toggle shortcut capture and guide the user to press a key.
 function setLearning(value) {
     learning = value;
     $("learnShortcut").textContent = value ? "Cancel learning" : "Learn shortcut";
@@ -295,6 +322,7 @@ function setLearning(value) {
         $("learnShortcut").focus();
     }
 }
+// Capture a shortcut before the browser handles the key normally.
 document.addEventListener(
     "keydown",
     (event) => {
@@ -342,6 +370,7 @@ document.addEventListener(
     },
     true
 );
+// Persist this action's settings and wait for Stream Deck to confirm them.
 function saveAction() {
     const expected = { ...settings };
     delete expected.mirror;
@@ -352,6 +381,7 @@ function saveAction() {
         setStatus("Stream Deck disconnected; button settings were not saved");
     }
 }
+// Stream Deck calls this entry point to register and initialize the inspector.
 window.connectElgatoStreamDeckSocket = (
     port,
     pluginUuid,
@@ -363,6 +393,8 @@ window.connectElgatoStreamDeckSocket = (
     let data = JSON.parse(actionInfo);
     action = data.action;
     settings = { ...settings, ...data.payload?.settings };
+    delete settings.offsetX;
+    delete settings.offsetY;
     delete settings.mirror;
     if (typeof settings.live !== "boolean") {
         settings.live = true;
@@ -382,6 +414,7 @@ window.connectElgatoStreamDeckSocket = (
             }
         }, 3000);
     };
+    // Apply settings acknowledgements and responses from the plugin.
     socket.onmessage = (e) => {
         const m = JSON.parse(e.data);
         if (m.event === "didReceiveGlobalSettings") {
@@ -390,11 +423,14 @@ window.connectElgatoStreamDeckSocket = (
                 delete grid.debugLogging;
                 delete grid.hashChangeDetection;
                 drawGrid();
+                drawOffsets();
             }
         }
         if (m.event === "didReceiveSettings") {
             if (!pendingActionSave || receivedSave("button", m.payload.settings)) {
                 settings = { ...settings, ...m.payload.settings };
+                delete settings.offsetX;
+                delete settings.offsetY;
                 delete settings.mirror;
                 if (typeof settings.live !== "boolean") {
                     settings.live = true;
@@ -451,11 +487,36 @@ window.connectElgatoStreamDeckSocket = (
         setStatus("Stream Deck disconnected");
     };
 };
+// Button controls save action settings; offsets belong to the shared grid position.
 $("learnShortcut").onclick = () => setLearning(!learning);
 $("position").onchange = () => {
     settings.position = $("position").value;
+    drawOffsets();
     saveAction();
 };
+for (const id of ["offsetX", "offsetY"]) {
+    $(id).onchange = () => {
+        const input = $(id);
+        const value = Number(input.value);
+        if (input.value === "" || !input.checkValidity() || !Number.isInteger(value) || Math.abs(value) > 100000) {
+            setStatus(`Invalid ${id}`);
+            return;
+        }
+        if (!settings.position) {
+            setStatus("Choose a grid position first");
+            return;
+        }
+        const offset = { x: 0, y: 0, ...grid.cellOffsets?.[settings.position] };
+        offset[id === "offsetX" ? "x" : "y"] = value;
+        const next = { ...grid, cellOffsets: { ...grid.cellOffsets, [settings.position]: offset } };
+        if (!send("setGlobalSettings", next)) {
+            setStatus("Stream Deck disconnected; grid position offset was not saved");
+            return;
+        }
+        grid = next;
+        confirmSave("grid", next);
+    };
+}
 $("live").onchange = () => {
     settings.live = $("live").checked;
     saveAction();
@@ -471,6 +532,7 @@ $("shortcut").onchange = () => {
     settings.shortcut = text;
     saveAction();
 };
+// Window selection supports a discovered window, manual matching, or a timed picker.
 $("refresh").onclick = () => send("sendToPlugin", { type: "refresh" });
 $("pickWindow").onclick = () => {
     if (!send("sendToPlugin", { type: "pickForeground" })) {
@@ -504,6 +566,7 @@ $("windowTitle").oninput = () => {
     drawWindows();
     clearPreview();
 };
+// Request a preview only after the chosen target window has been saved.
 $("showPreview").onclick = () => {
     if (!grid.windowProcess && !grid.windowTitle) {
         $("previewHint").textContent = "Choose and save a target window first.";
@@ -532,6 +595,7 @@ $("showPreview").onclick = () => {
         $("previewHint").textContent = "No preview reply. Check the plugin log.";
     }, 5000);
 };
+// Convert a preview click from displayed image coordinates to client-area pixels.
 $("previewImage").onclick = (event) => {
     if (!preview) {
         return;
@@ -564,6 +628,7 @@ $("previewImage").onclick = (event) => {
     $("saveGrid").onclick();
     $("previewWrap").focus();
 };
+// Nudge the origin by one pixel and debounce repeated arrow-key changes.
 $("previewWrap").onkeydown = (event) => {
     if (!preview) {
         return;
@@ -617,6 +682,7 @@ $("previewWrap").onkeyup = (event) => {
 $("previewWrap").onblur = saveNudgedOrigin;
 $("originX").oninput = drawPreviewOverlay;
 $("originY").oninput = drawPreviewOverlay;
+// Validate and persist the shared window and grid settings.
 $("saveGrid").onclick = () => {
     const next = { ...grid };
     delete next.debugLogging;
