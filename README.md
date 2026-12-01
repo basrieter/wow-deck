@@ -99,6 +99,8 @@ The capture API supplies one whole selected-window frame; it cannot limit the na
 
 Unchanged cell pixels reuse their prior PNG without encoding again. Identical button images are not resent to Stream Deck.
 
+The shared **Image padding** setting adds a transparent border of 0–71 pixels on each side of the final 144 × 144 key image. The captured image is scaled to fit inside that border. Existing configurations default to zero padding.
+
 ## Profiling and development
 
 Compare the plugin process CPU and memory in Task Manager while the game is idle and active. Capture warnings and failures appear in the plugin log. No CPU or game FPS target has been measured here.

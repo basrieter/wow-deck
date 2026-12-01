@@ -12,6 +12,7 @@ const defaults = {
     columnCount: 5,
     horizontalGap: 0,
     verticalGap: 0,
+    padding: 0,
     cellOffsets: {},
     captureInterval: 1000
 };
@@ -41,6 +42,7 @@ const numeric = [
     "columnCount",
     "horizontalGap",
     "verticalGap",
+    "padding",
     "captureInterval"
 ];
 // Send a Stream Deck protocol event using this inspector's context.

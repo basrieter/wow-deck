@@ -284,7 +284,7 @@ export class CaptureManager {
                         const local = regionWithin(rect, area!);
                         const hash = regionHash(cellFrame!, local);
                         const prior = previous.get(pos);
-                        const image = prior?.hash === hash ? prior.image : await renderCrop(cellFrame!, local);
+                        const image = prior?.hash === hash ? prior.image : await renderCrop(cellFrame!, local, this.grid.padding);
                         previous.set(pos, { hash, image });
                         this.latestImages.set(pos, image);
                         cache.set(pos, { image, status: "Mirroring" });

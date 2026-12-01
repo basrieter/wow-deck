@@ -69,7 +69,7 @@ export function regionHash(
     return hash.digest("hex");
 }
 
-export async function renderCrop(frame: RawFrame, rect: { left: number; top: number; width: number; height: number }) {
+export async function renderCrop(frame: RawFrame, rect: { left: number; top: number; width: number; height: number }, padding = 0) {
     const pixels = Buffer.allocUnsafe(rect.width * rect.height * 4);
     const sourcePixels = frame.buffer;
     for (let y = 0; y < rect.height; y++) {
@@ -83,17 +83,24 @@ export async function renderCrop(frame: RawFrame, rect: { left: number; top: num
             pixels[i + 2] = blue;
         }
     }
-    const png = await sharp(pixels, {
+    const resized = await sharp(pixels, {
         raw: { width: rect.width, height: rect.height, channels: 4 }
     })
         .removeAlpha()
-        .resize(144, 144, {
+        .resize(144 - 2 * padding, 144 - 2 * padding, {
             fit: "contain",
             background: "#171923",
             kernel: "lanczos3"
         })
         .png()
         .toBuffer();
+    const png = padding === 0
+        ? resized
+        : await sharp(resized)
+            .ensureAlpha()
+            .extend({ top: padding, bottom: padding, left: padding, right: padding, background: { r: 0, g: 0, b: 0, alpha: 0 } })
+            .png()
+            .toBuffer();
     return `data:image/png;base64,${png.toString("base64")}`;
 }
 

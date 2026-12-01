@@ -10,6 +10,7 @@ export interface GridSettings {
     columnCount: number;
     horizontalGap: number;
     verticalGap: number;
+    padding: number;
     cellOffsets: Record<string, { x: number; y: number }>;
     captureInterval: 100 | 150 | 200 | 250 | 500 | 1000 | 2000;
 }
@@ -26,6 +27,7 @@ export const DEFAULT_GRID: GridSettings = {
     columnCount: 5,
     horizontalGap: 0,
     verticalGap: 0,
+    padding: 0,
     cellOffsets: {},
     captureInterval: 1000
 };
@@ -58,6 +60,7 @@ export function normalizeGrid(value: unknown): GridSettings {
         columnCount: bounded(v.columnCount, 1, 12, 5),
         horizontalGap: bounded(v.horizontalGap, 0, 4096, 0),
         verticalGap: bounded(v.verticalGap, 0, 4096, 0),
+        padding: bounded(v.padding, 0, 71, 0),
         cellOffsets,
         captureInterval: interval as GridSettings["captureInterval"]
     };

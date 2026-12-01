@@ -152,4 +152,18 @@ describe("image comparison", () => {
             .toBuffer();
         expect([...pixel.subarray(0, 3)]).toEqual([200, 20, 10]);
     });
+    it("adds transparent padding on every side of the final image", async () => {
+        const frame = { buffer: Buffer.from([255, 0, 0, 255]), width: 1, height: 1, colorFormat: "rgba8" };
+        const url = await renderCrop(frame, { left: 0, top: 0, width: 1, height: 1 }, 10);
+        const { data, info } = await sharp(Buffer.from(url.split(",")[1], "base64")).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+        expect([info.width, info.height]).toEqual([144, 144]);
+        const pixel = (x: number, y: number) => [...data.subarray((y * 144 + x) * 4, (y * 144 + x + 1) * 4)];
+        for (const [x, y] of [[72, 9], [72, 134], [9, 72], [134, 72]]) {
+            expect(pixel(x, y)[3]).toBe(0);
+        }
+        expect(pixel(10, 10)).toEqual([255, 0, 0, 255]);
+        expect(pixel(133, 133)).toEqual([255, 0, 0, 255]);
+        expect(normalizeGrid({ padding: 10 }).padding).toBe(10);
+        expect(normalizeGrid({ padding: 72 }).padding).toBe(0);
+    });
 });
