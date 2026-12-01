@@ -83,7 +83,7 @@ export async function renderCrop(frame: RawFrame, rect: { left: number; top: num
             pixels[i + 2] = blue;
         }
     }
-    const resized = await sharp(pixels, {
+    const pipeline = sharp(pixels, {
         raw: { width: rect.width, height: rect.height, channels: 4 }
     })
         .removeAlpha()
@@ -91,16 +91,19 @@ export async function renderCrop(frame: RawFrame, rect: { left: number; top: num
             fit: "contain",
             background: "#171923",
             kernel: "lanczos3"
-        })
-        .png()
-        .toBuffer();
-    const png = padding === 0
-        ? resized
-        : await sharp(resized)
+        });
+    let png: Buffer;
+    if (padding === 0) {
+        png = await pipeline.png().toBuffer();
+    }
+    else {
+        const { data, info } = await pipeline.raw().toBuffer({ resolveWithObject: true });
+        png = await sharp(data, { raw: { width: info.width, height: info.height, channels: info.channels } })
             .ensureAlpha()
             .extend({ top: padding, bottom: padding, left: padding, right: padding, background: { r: 0, g: 0, b: 0, alpha: 0 } })
             .png()
             .toBuffer();
+    }
     return `data:image/png;base64,${png.toString("base64")}`;
 }
 
