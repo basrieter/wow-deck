@@ -1,3 +1,7 @@
+import { parseShortcut } from "../input/shortcut.js";
+
+const gridPosition = /^(?:[1-9]|1[0-2])-(?:[1-9]|1[0-2])$/;
+
 export interface GridSettings {
     windowProcess: string;
     windowTitle: string;
@@ -12,6 +16,7 @@ export interface GridSettings {
     verticalGap: number;
     padding: number;
     cellOffsets: Record<string, { x: number; y: number }>;
+    cellShortcuts: Record<string, string>;
     captureInterval: 100 | 150 | 200 | 250 | 500 | 1000 | 2000;
 }
 
@@ -29,6 +34,7 @@ export const DEFAULT_GRID: GridSettings = {
     verticalGap: 0,
     padding: 0,
     cellOffsets: {},
+    cellShortcuts: {},
     captureInterval: 1000
 };
 
@@ -41,11 +47,22 @@ export function normalizeGrid(value: unknown): GridSettings {
     const cellOffsets: GridSettings["cellOffsets"] = {};
     if (v.cellOffsets && typeof v.cellOffsets === "object" && !Array.isArray(v.cellOffsets)) {
         for (const [position, offset] of Object.entries(v.cellOffsets)) {
-            if (!/^(?:[1-9]|1[0-2])-(?:[1-9]|1[0-2])$/.test(position) || !offset || typeof offset !== "object" || Array.isArray(offset)) {
+            if (!gridPosition.test(position) || !offset || typeof offset !== "object" || Array.isArray(offset)) {
                 continue;
             }
             const entry = offset as Record<string, unknown>;
             cellOffsets[position] = { x: bounded(entry.x, -100000, 100000, 0), y: bounded(entry.y, -100000, 100000, 0) };
+        }
+    }
+    const cellShortcuts: GridSettings["cellShortcuts"] = {};
+    if (v.cellShortcuts && typeof v.cellShortcuts === "object" && !Array.isArray(v.cellShortcuts)) {
+        for (const [position, value] of Object.entries(v.cellShortcuts)) {
+            if (gridPosition.test(position) && typeof value === "string") {
+                const shortcut = value.trim();
+                if (shortcut.length <= 64 && parseShortcut(shortcut)) {
+                    cellShortcuts[position] = shortcut;
+                }
+            }
         }
     }
     return {
@@ -62,8 +79,20 @@ export function normalizeGrid(value: unknown): GridSettings {
         verticalGap: bounded(v.verticalGap, 0, 4096, 0),
         padding: bounded(v.padding, 0, 71, 0),
         cellOffsets,
+        cellShortcuts,
         captureInterval: interval as GridSettings["captureInterval"]
     };
+}
+
+export function shortcutForPosition(grid: GridSettings, position: string): string | undefined {
+    if (!gridPosition.test(position)) {
+        return undefined;
+    }
+    const [row, column] = position.split("-").map(Number);
+    if (row > grid.rowCount || column > grid.columnCount) {
+        return undefined;
+    }
+    return grid.cellShortcuts[position];
 }
 
 export function positions(grid: GridSettings): string[] {

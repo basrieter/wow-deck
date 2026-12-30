@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_GRID, cellRegion, normalizeGrid, positions } from "../src/settings/global-grid-settings.js";
+import { DEFAULT_GRID, cellRegion, normalizeGrid, positions, shortcutForPosition } from "../src/settings/global-grid-settings.js";
 import { normalizeAction } from "../src/settings/action-settings.js";
 import { parseShortcut } from "../src/input/shortcut.js";
 import { boundingRegion, regionHash, regionWithin } from "../src/capture/image-processor.js";
@@ -42,12 +42,22 @@ describe("shared grid", () => {
             expect(normalizeGrid({ captureInterval: String(interval) }).captureInterval).toBe(interval);
         }
     });
+    it("resolves shortcuts by grid position and keeps them when the grid shrinks", () => {
+        const grid = normalizeGrid({
+            rowCount: 1,
+            cellShortcuts: { "1-1": "F1", "2-1": " Shift+2 ", "2-2": "Ctrl+", "0-1": "F3" }
+        });
+        expect(grid.cellShortcuts).toEqual({ "1-1": "F1", "2-1": "Shift+2" });
+        expect(shortcutForPosition(grid, "1-1")).toBe("F1");
+        expect(shortcutForPosition(grid, "2-1")).toBeUndefined();
+        expect(shortcutForPosition(grid, "constructor")).toBeUndefined();
+        expect(shortcutForPosition({ ...grid, rowCount: 2 }, "2-1")).toBe("Shift+2");
+    });
 });
 describe("button settings", () => {
-    it("defaults live updates on while ignoring the retired mirror switch", () => {
+    it("defaults live updates on while ignoring retired per-button settings", () => {
         expect(normalizeAction({ position: "2-3", shortcut: "F1", mirror: false })).toEqual({
             position: "2-3",
-            shortcut: "F1",
             live: true
         });
     });

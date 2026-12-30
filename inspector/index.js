@@ -14,18 +14,20 @@ const defaults = {
     verticalGap: 0,
     padding: 0,
     cellOffsets: {},
+    cellShortcuts: {},
     captureInterval: 1000
 };
 let socket,
     uuid,
     action,
     grid = { ...defaults },
-    settings = { position: "", shortcut: "", live: true },
+    settings = { position: "", live: true },
     windows = [];
 let learning = false;
 let selectedHandle = 0;
 let windowDiagnostic = "";
 let receivedPluginState = false;
+let receivedGrid = false;
 let pendingActionSave;
 let pendingGridSave;
 let pendingPick = 0;
@@ -277,9 +279,28 @@ function drawAction() {
     drawPositions();
     drawOffsets();
     $("live").checked = settings.live !== false;
-    $("shortcut").value = settings.shortcut;
-    $("shortcutHint").style.color
-        = settings.shortcut && !validShortcut(settings.shortcut) ? "#ff7979" : "#bbb";
+    drawShortcut();
+}
+// Show the shortcut that every button assigned to this position will use.
+function drawShortcut() {
+    const position = settings.position;
+    const [row, column] = position.split("-").map(Number);
+    const enabled = receivedGrid && row >= 1 && row <= grid.rowCount && column >= 1 && column <= grid.columnCount;
+    const shortcut = enabled ? grid.cellShortcuts?.[position] ?? "" : "";
+    $("shortcut").value = shortcut;
+    $("shortcut").disabled = !enabled;
+    $("learnShortcut").disabled = !enabled;
+    if (!enabled) {
+        setLearning(false);
+    }
+    const hint = $("shortcutHint");
+    hint.style.color = "#bbb";
+    hint.textContent = enabled
+        ? `Shared by all buttons using ${position}. Match the binding in WoW.`
+        : "Choose a valid grid position to set its shortcut.";
+    if (enabled && !shortcut && settings.shortcut && validShortcut(settings.shortcut)) {
+        hint.textContent += ` This button previously used ${settings.shortcut}.`;
+    }
 }
 // Show the shared offset for the selected grid position, defaulting to zero.
 function drawOffsets() {
@@ -357,7 +378,7 @@ document.addEventListener(
             setStatus("That key is not supported");
             return;
         }
-        settings.shortcut = [
+        const shortcut = [
             event.ctrlKey && "Ctrl",
             event.altKey && "Alt",
             event.shiftKey && "Shift",
@@ -365,13 +386,32 @@ document.addEventListener(
         ]
             .filter(Boolean)
             .join("+");
-        $("shortcut").value = settings.shortcut;
-        $("shortcutHint").style.color = "#bbb";
         setLearning(false);
-        saveAction();
+        saveShortcut(shortcut);
     },
     true
 );
+// Persist the shortcut under the selected grid position.
+function saveShortcut(shortcut) {
+    if ($("shortcut").disabled) {
+        return;
+    }
+    const cellShortcuts = { ...grid.cellShortcuts };
+    if (shortcut) {
+        cellShortcuts[settings.position] = shortcut;
+    }
+    else {
+        delete cellShortcuts[settings.position];
+    }
+    const next = { ...grid, cellShortcuts };
+    if (!send("setGlobalSettings", next)) {
+        setStatus("Stream Deck disconnected; grid position shortcut was not saved");
+        return;
+    }
+    grid = next;
+    drawShortcut();
+    confirmSave("grid", next);
+}
 // Persist this action's settings and wait for Stream Deck to confirm them.
 function saveAction() {
     const expected = { ...settings };
@@ -421,16 +461,18 @@ window.connectElgatoStreamDeckSocket = (
         const m = JSON.parse(e.data);
         if (m.event === "didReceiveGlobalSettings") {
             if (!pendingGridSave || receivedSave("grid", m.payload.settings)) {
+                receivedGrid = true;
                 grid = { ...defaults, ...m.payload.settings };
                 delete grid.debugLogging;
                 delete grid.hashChangeDetection;
                 drawGrid();
                 drawOffsets();
+                drawShortcut();
             }
         }
         if (m.event === "didReceiveSettings") {
             if (!pendingActionSave || receivedSave("button", m.payload.settings)) {
-                settings = { ...settings, ...m.payload.settings };
+                settings = { position: "", live: true, ...m.payload.settings };
                 delete settings.offsetX;
                 delete settings.offsetY;
                 delete settings.mirror;
@@ -480,7 +522,8 @@ window.connectElgatoStreamDeckSocket = (
         }
     };
     socket.onclose = () => {
-        setLearning(false);
+        receivedGrid = false;
+        drawShortcut();
         pendingActionSave = undefined;
         pendingGridSave = undefined;
         pendingPick = 0;
@@ -489,11 +532,16 @@ window.connectElgatoStreamDeckSocket = (
         setStatus("Stream Deck disconnected");
     };
 };
-// Button controls save action settings; offsets belong to the shared grid position.
+// The position and live setting belong to the button. Offsets and shortcuts belong to the grid position.
 $("learnShortcut").onclick = () => setLearning(!learning);
 $("position").onchange = () => {
+    setLearning(false);
+    if (settings.position !== $("position").value) {
+        delete settings.shortcut;
+    }
     settings.position = $("position").value;
     drawOffsets();
+    drawShortcut();
     saveAction();
 };
 for (const id of ["offsetX", "offsetY"]) {
@@ -504,8 +552,8 @@ for (const id of ["offsetX", "offsetY"]) {
             setStatus(`Invalid ${id}`);
             return;
         }
-        if (!settings.position) {
-            setStatus("Choose a grid position first");
+        if (!receivedGrid || !settings.position) {
+            setStatus("Load the shared grid and choose a position first");
             return;
         }
         const offset = { x: 0, y: 0, ...grid.cellOffsets?.[settings.position] };
@@ -525,14 +573,12 @@ $("live").onchange = () => {
 };
 $("shortcut").onchange = () => {
     const text = $("shortcut").value.trim();
-    $("shortcutHint").style.color
-        = text && !validShortcut(text) ? "#ff7979" : "#bbb";
-    if (text && !validShortcut(text)) {
+    if (text && (text.length > 64 || !validShortcut(text))) {
+        $("shortcutHint").style.color = "#ff7979";
         setStatus("Invalid shortcut");
         return;
     }
-    settings.shortcut = text;
-    saveAction();
+    saveShortcut(text);
 };
 // Window selection supports a discovered window, manual matching, or a timed picker.
 $("refresh").onclick = () => send("sendToPlugin", { type: "refresh" });
@@ -686,6 +732,10 @@ $("originX").oninput = drawPreviewOverlay;
 $("originY").oninput = drawPreviewOverlay;
 // Validate and persist the shared window and grid settings.
 $("saveGrid").onclick = () => {
+    if (!receivedGrid) {
+        setStatus("Waiting for shared grid settings");
+        return;
+    }
     const next = { ...grid };
     delete next.debugLogging;
     delete next.hashChangeDetection;

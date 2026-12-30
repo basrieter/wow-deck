@@ -16,7 +16,7 @@ For example, if your action bar uses three rows of five buttons, you can assign 
 
 ![alt text](assets/stream-deck-bar.png)
 
-You can also assign a keyboard shortcut to each Stream Deck key, allowing it to trigger the same in-game action while WoW is the active window. The live image and the shortcut are configured separately.
+You can assign the corresponding WoW keybinding to each grid position. Every Stream Deck key assigned to that position shows the same in-game slot and sends the same shortcut while WoW is the active window.
 
 **Good to know:** WoW-Deck mirrors what is visible on screen rather than reading WoW's spells or action bars directly. Keep the relevant action bar visible and use windowed or borderless window mode. Images are refreshed at a configurable interval when capture frames are available, so updates are near-real-time rather than guaranteed instantaneous.
 
@@ -31,13 +31,13 @@ You can also assign a keyboard shortcut to each Stream Deck key, allowing it to 
 
 3. **Set up the capture zone.** Click **Show window preview** and select the top-left corner of the action bar buttons you want to mirror. Configure the number of rows and columns, button width and height, and spacing between buttons so the grid matches your on-screen action bar. Save the shared grid settings. You can fine-tune the starting point with the arrow keys.
 4. **Choose a button position.** For the Stream Deck key you added, select an **Action Bar Position** such as `1-1`, `1-2`, or `2-3`. Its display will show the corresponding in-game button.
-5. **Optional: assign its shortcut.** Enter or learn the **Keyboard Shortcut** bound to that action in WoW, such as `1` or `Shift+2`, if you want pressing the Stream Deck key to activate it.
+5. **Optional: assign the position's shortcut.** Enter or learn the **Grid Position Shortcut** bound to that slot in WoW, such as `1` or `Shift+2`.
 
 **_All keys use the same shared capture configuration._**
 
 ### Fill your Stream Deck
 1. Add more **WoW Action Bar Button** actions.
-2. Give each one its own grid position and, optionally, shortcut. Use **Grid position offset X/Y** to adjust that position's crop in physical pixels; positive values move right/down and negative values move left/up. All buttons assigned to the same grid position share its offset.
+2. Choose a grid position for each button. Buttons assigned to the same position share its shortcut and crop offset. Use **Grid position offset X/Y** to adjust the crop in physical pixels. Positive values move right/down and negative values move left/up.
 
 After that, manage your spells and abilities in WoW as usual. The Stream Deck images follow the visible action bar, so you don't have to update icons manually.
 
@@ -45,7 +45,7 @@ After that, manage your spells and abilities in WoW as usual. The Stream Deck im
 
 ## Technical documentation
 
-A Windows 11 Stream Deck plugin that mirrors a rectangular grid of pixels from a selected window onto Stream Deck keys. Select any application, such as Notepad, for testing; select WoW Forever for use with the game. Each **WoW Action Bar Button** can send its own shortcut while the selected window is foreground. The grid is arbitrary: arrange the game UI to match it. There is no game addon, OCR, spell detection, or service.
+A Windows 11 Stream Deck plugin that mirrors a rectangular grid of pixels from a selected window onto Stream Deck keys. Select any application, such as Notepad, for testing or select WoW Forever for use with the game. Each **WoW Action Bar Button** can send its grid position's shortcut while the selected window is foreground. The grid is arbitrary: arrange the game UI to match it. There is no game addon, OCR, spell detection, or service.
 
 The display name is **WoW-Deck**. The plugin UUID is `com.wow-deck` and its action UUID is `com.wow-deck.button`; Elgato's validator rejects the bare `wow-deck` identifier because plugin UUIDs require reverse-DNS form.
 
@@ -73,7 +73,9 @@ npm run restart
 1. Add **WoW Action Bar Button** to any key. Open its Property Inspector.
 2. Under **Shared Grid Settings**, select any visible top-level window, including Notepad or a browser for testing. Click **Refresh window list** if it opened after the inspector. If the list is empty, click **Pick active window in 3 seconds** and switch to the target application before the countdown ends. You can also type an executable name (for example `notepad.exe`) and/or part of a window title, then save the shared grid. The picker uses Windows window enumeration independently of screen capture. A dropdown choice uses the window handle for exact selection while it exists, then falls back to executable and title after restart. A title-only target matches visible windows by substring. Some protected processes may appear with a `pid-...` label and will need reselection after restart. Manual matching still requires an accessible desktop window.
 3. Save the target window, then click **Show window preview**. Click the top-left corner of your grid in the preview; the Inspector sets and saves `originX` and `originY`. With the preview focused, press **Left**, **Right**, **Up**, or **Down** to move the selected point by one physical pixel per keypress. Hold a key to move repeatedly; the grid saves when you release it or pause. The green outline shows the window client area, and the orange marker shows the chosen origin. Enter cell width/height, gaps, rows, and columns in shared settings, then save. All values are **physical pixels relative to the top left of the selected window's client area**, excluding the title bar. The preview uses the existing shared capture frame and is generated only when requested. It is scaled down for the Inspector, so the arrow keys or numeric fields help with single-pixel precision on a large window. At 125% Windows scaling, use actual captured pixel distances, not unscaled UI units. The plugin requests per-monitor DPI awareness before querying the window. If another component already fixed process DPI awareness or a display mode changes, recalibrate and verify the crop.
-4. For each button, choose **Action Bar Position**, such as `2-3`, and enter its **Keyboard Shortcut**. Button changes save automatically; the Inspector confirms **Button settings saved** after Stream Deck returns the stored values. The button itself has no coordinate fields. A blank shortcut still mirrors the selected cell.
+4. For each button, choose **Action Bar Position**, such as `2-3`, and set the **Grid Position Shortcut** once per position. Shortcut changes save automatically to the shared grid. A blank shortcut still mirrors the selected cell.
+
+When upgrading from per-button shortcuts, the Inspector shows the previous shortcut for an unconfigured position. Check it against the WoW binding, then enter or learn the shortcut for that position. If multiple buttons previously sent different shortcuts for the same position, choose the one bound to that slot in WoW.
 
 The default 3×5 reference grid is:
 
@@ -83,7 +85,7 @@ The default 3×5 reference grid is:
 3-1   3-2   3-3   3-4   3-5
 ```
 
-Suggested editable shortcuts in row order: `1 2 3 4 5`, `6 7 8 9 0`, `- = Shift+1 Shift+2 Shift+3`. The physical key location is deliberately not used for automatic assignment; actions may be moved, duplicated, or placed on multiple devices. **All connected Stream Decks on this computer share one grid and one capture session**, while every button retains its own cell and shortcut. Assigning the same cell to two buttons is supported.
+Suggested editable shortcuts in row order are `1 2 3 4 5`, `6 7 8 9 0`, and `- = Shift+1 Shift+2 Shift+3`. Actions can be moved, duplicated, or placed on multiple devices. **All connected Stream Decks on this computer share one grid and one capture session.** Each button chooses a cell and follows that cell's shortcut.
 
 Shortcuts support one main key (`A`–`Z`, `0`–`9`, `F1`–`F12`, `-`, `=`, arrows, Space, Enter, Tab, Esc) and optional Ctrl, Alt, Shift. Click **Learn shortcut** and press the desired combination, or type it with plus or hyphen separators, for example `Ctrl+Alt+Shift+F1` or `Ctrl-Alt-Shift-F1`. OS-reserved combinations may not reach the inspector. They use Win32 virtual keys and the active Windows keyboard layout. The plugin sends key-down on press and key-up on release, with modifiers in order. It never activates or focuses the selected window on your behalf. If another app is foreground when a key is pressed, it sends nothing. User-level `SendInput` cannot promise that a game accepts synthetic input; some games reject it. If that happens, use Stream Deck's built-in Hotkey action on a separate key for input and keep this action for images.
 
@@ -112,12 +114,12 @@ Compare the plugin process CPU and memory in Task Manager while the game is idle
 ## Windows 11 hardware smoke test
 
 0. Open Notepad. Select it from **Target Window**, or enter `notepad.exe` manually, save the shared grid, and map one cell within its client area. Confirm the key shows Notepad content. This checks arbitrary-window selection before testing WoW.
-1. Install/link the plugin, connect the original 15-key Deck, and add two buttons mapped to `2-3`, each with a different shortcut. Confirm their images match.
+1. Install/link the plugin, connect the original 15-key Deck, and add two buttons mapped to `2-3`. Set the position's shortcut from either button and confirm their images and shortcuts match. Assign one button to another position and confirm it follows that position's shortcut.
 2. Configure the shared origin, size, and gaps once. Move the origin; confirm both buttons update after the next refresh. Change a visible spell icon or cooldown and check the next image.
 3. Shrink the grid below row 2 or column 3. Confirm the dropdown marks `2-3` invalid and the button shows **Invalid cell**. Restore it.
 4. With WoW foreground, press and hold a mapped key and check the configured binding in game. Release it and confirm no stuck key. Repeat with another application foreground; confirm it receives no shortcut.
 5. Minimize/close and reopen WoW; confirm fallback and reconnect. Move WoW to a monitor at 125% scaling and verify the crop stays aligned. Recheck after a resize.
-6. Add buttons across two Stream Decks if available; confirm one shared grid and independent settings. Check CPU, memory, and image update frequency.
+6. Add buttons across two Stream Decks if available and confirm buttons assigned to the same position share its shortcut. Check CPU, memory, and image update frequency.
 
 ## Native and SDK notes
 

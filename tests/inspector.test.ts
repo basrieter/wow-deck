@@ -14,6 +14,7 @@ class FakeElement {
     textContent = "";
     src = "";
     hidden = false;
+    disabled = false;
     style: Record<string, string> = { color: "" };
     options: FakeOption[] = [];
     onchange?: () => void;
@@ -87,12 +88,21 @@ describe("Property Inspector protocol", () => {
             "{}",
             JSON.stringify({
                 action: "com.wow-deck.button",
-                payload: { settings: { mirror: false } }
+                payload: { settings: { position: "2-1", shortcut: "F1", mirror: false } }
             })
         );
         const socket = FakeSocket.last;
         socket.onopen?.();
         expect(socket.messages.find(m => m.event === "sendToPlugin")?.context).toBe("pi-uuid");
+        expect(get("shortcut").disabled).toBe(true);
+        socket.onmessage?.({
+            data: JSON.stringify({
+                event: "didReceiveGlobalSettings",
+                payload: { settings: { cellShortcuts: { "1-1": "F2" } } }
+            })
+        });
+        expect(get("shortcut").value).toBe("");
+        expect(get("shortcutHint").textContent).toContain("This button previously used F1");
         get("position").value = "2-3";
         get("position").onchange?.();
         const actionSave = socket.messages.find(m => m.event === "setSettings");
@@ -100,6 +110,7 @@ describe("Property Inspector protocol", () => {
         expect(actionSave?.payload).toMatchObject({ position: "2-3" });
         expect(actionSave?.payload).toMatchObject({ live: true });
         expect(actionSave?.payload).not.toHaveProperty("mirror");
+        expect(actionSave?.payload).not.toHaveProperty("shortcut");
         expect(get("status").textContent).toBe("Saving button settings…");
         socket.onmessage?.({
             data: JSON.stringify({
@@ -108,6 +119,12 @@ describe("Property Inspector protocol", () => {
             })
         });
         expect(get("status").textContent).toBe("Button settings saved");
+        get("shortcut").value = "Shift+2";
+        get("shortcut").onchange?.();
+        expect(socket.messages.at(-1)).toMatchObject({
+            event: "setGlobalSettings",
+            payload: { cellShortcuts: { "1-1": "F2", "2-3": "Shift+2" } }
+        });
         get("live").checked = false;
         get("live").onchange?.();
         expect(socket.messages.at(-1)?.payload).toMatchObject({ live: false });
@@ -123,10 +140,19 @@ describe("Property Inspector protocol", () => {
         get("position").value = "1-1";
         get("position").onchange?.();
         expect(get("offsetX").value).toBe(0);
+        expect(get("shortcut").value).toBe("F2");
         get("position").value = "2-3";
         get("position").onchange?.();
         expect(get("offsetX").value).toBe(-5);
         expect(get("offsetY").value).toBe(7);
+        expect(get("shortcut").value).toBe("Shift+2");
+        get("shortcut").value = "";
+        get("shortcut").onchange?.();
+        expect(socket.messages.at(-1)?.payload).toMatchObject({ cellShortcuts: { "1-1": "F2" } });
+        expect(socket.messages.at(-1)?.payload).not.toHaveProperty("cellShortcuts.2-3");
+        socket.onmessage?.({
+            data: JSON.stringify({ event: "didReceiveGlobalSettings", payload: { settings: socket.messages.at(-1)?.payload } })
+        });
         socket.onmessage?.({
             data: JSON.stringify({
                 event: "didReceiveGlobalSettings",

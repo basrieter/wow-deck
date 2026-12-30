@@ -10,12 +10,10 @@ import streamDeck, {
 } from "@elgato/streamdeck";
 import type { KeyAction } from "@elgato/streamdeck";
 import { normalizeAction, type ActionSettings } from "../settings/action-settings.js";
-import { normalizeGrid, type GridSettings } from "../settings/global-grid-settings.js";
-import { parseShortcut } from "../input/shortcut.js";
+import { normalizeGrid, shortcutForPosition, type GridSettings } from "../settings/global-grid-settings.js";
 import { listWindows, resolveWindow, windowDiscoveryStatus, foregroundWindowInfo } from "../capture/window-manager.js";
 import { CaptureManager } from "../capture/capture-manager.js";
 import { KeyboardManager } from "../input/keyboard-manager.js";
-import { fallbackSvg } from "../capture/image-processor.js";
 
 const UUID = "com.wow-deck.button";
 export const capture = new CaptureManager();
@@ -48,11 +46,7 @@ export class WowAction extends SingletonAction<ActionSettings> {
         if (!id) {
             return;
         }
-        const settings = this.settings.get(id);
-        const status
-            = settings?.shortcut && !parseShortcut(settings.shortcut)
-                ? "Invalid shortcut"
-                : this.statuses.get(id) || capture.currentStatus;
+        const status = this.statuses.get(id) || capture.currentStatus;
         const windows = includeWindows ? listWindows(true) : null;
         void streamDeck.ui.sendToPropertyInspector({
             type: "state",
@@ -73,12 +67,6 @@ export class WowAction extends SingletonAction<ActionSettings> {
     private bind(key: KeyAction<ActionSettings>) {
         const settings = this.settings.get(key.id) ?? normalizeAction(null);
         this.lastImage.delete(key.id);
-        if (settings.shortcut && !parseShortcut(settings.shortcut)) {
-            capture.unsubscribe(key.id);
-            this.statuses.set(key.id, "Invalid shortcut");
-            void key.setImage(fallbackSvg("Invalid shortcut"));
-            return;
-        }
         capture.subscribe(key.id, {
             position: settings.position,
             live: settings.live,
@@ -127,10 +115,12 @@ export class WowAction extends SingletonAction<ActionSettings> {
         if (!settings.live) {
             capture.refresh(ev.action.id);
         }
-        if (!parseShortcut(settings.shortcut)) {
-            return;
+        if (this.grid) {
+            const shortcut = shortcutForPosition(this.grid, settings.position);
+            if (shortcut) {
+                keyboard.press(ev.action.id, shortcut, resolveWindow(this.grid));
+            }
         }
-        keyboard.press(ev.action.id, settings.shortcut, this.grid ? resolveWindow(this.grid) : null);
     }
 
     override onKeyUp(ev: KeyUpEvent<ActionSettings>) {
